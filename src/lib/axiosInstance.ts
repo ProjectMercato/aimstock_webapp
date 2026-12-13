@@ -3,7 +3,7 @@ import { logoutUser, updateUserToken } from "@/redux/slices/userAuthSlice";
 import store from "@/redux/store";
 
 export const AxiosInstance = axios.create({
-  baseURL: process.env.NEXT_API_URL,
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
   timeout: 60000,
 });
 
@@ -62,7 +62,7 @@ AxiosInstance.interceptors.response.use(
       if (refreshToken) {
         try {
           const res = await axios.post(
-            `${process.env.NEXT_API_URL}/auth/refresh`,
+            `${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`,
             { refreshToken },
             { headers: { "x-company-id": company?.id } },
           );
