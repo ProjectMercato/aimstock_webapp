@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+// @ts-ignore: Next.js handles global CSS imports through its generated declarations.
 import "./globals.css";
 import ClientProviders from "./ClientProviders";
 
@@ -40,8 +41,6 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
 };
-
-
 
 export default function RootLayout({
   children,
