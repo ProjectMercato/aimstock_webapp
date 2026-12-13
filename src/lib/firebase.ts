@@ -19,7 +19,7 @@ export const requestForToken = async () => {
 
   try {
     const currentToken = await getToken(messaging, {
-      vapidKey: process.env.NEXT_FIREBASE_VAPID_KEY,
+      vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY,
     });
 
     if (currentToken) {
