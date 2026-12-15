@@ -24,6 +24,10 @@ interface UseFetchOptions<TData> {
   headers?: Record<string, string>;
   staleTime?: number; // cache duration
   params?: Record<string, any>;
+  retry?:
+    | boolean
+    | number
+    | ((failureCount: number, error: unknown) => boolean);
 }
 
 /**
@@ -94,6 +98,7 @@ export const useFetch = <TData = any>(
     },
     enabled: options?.enabled ?? true,
     staleTime: options?.staleTime ?? 1000 * 60, // 1 minute by default
+    retry: options?.retry,
   });
 
   return { ...query, queryClient };

@@ -10,7 +10,7 @@ export const AxiosInstance = axios.create({
 AxiosInstance.interceptors.request.use(
   async (config) => {
     // Block API calls if session is locked
-    if ((window as any).__IS_LOCKED) {
+    if ((window as Window & { __IS_LOCKED?: boolean }).__IS_LOCKED) {
       return Promise.reject({
         message: "Session locked. API call prevented.",
         isLocked: true,
@@ -55,7 +55,11 @@ AxiosInstance.interceptors.response.use(
     const originalRequest = error.config;
     const state = store.getState();
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry
+    ) {
       originalRequest._retry = true;
 
       const { refreshToken, company } = state.userAuth;
@@ -72,16 +76,12 @@ AxiosInstance.interceptors.response.use(
 
           originalRequest.headers["Authorization"] = `Bearer ${newAccessToken}`;
           return AxiosInstance(originalRequest);
-        } catch (refreshError) {
+        } catch {
           store.dispatch(logoutUser());
         }
       } else {
         store.dispatch(logoutUser());
       }
-    }
-
-    if (error.response?.status === 403) {
-      store.dispatch(logoutUser());
     }
 
     return Promise.reject(error);

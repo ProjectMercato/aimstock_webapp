@@ -4,7 +4,6 @@ import endpoints from "@/lib/endpoints";
 import { isAxiosError } from "axios";
 import { loginUser } from "@/redux/slices/userAuthSlice";
 import { useDispatch } from "react-redux";
-import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import {
   CompanyInfo,
@@ -21,8 +20,7 @@ export type ApiResponse<T> = T | ApiEnvelope<T>;
 interface AuthenticatedPayload {
   accessToken: string;
   refreshToken: string;
-  company: Omit<CompanyInfo, "subscription">;
-  subscription: CompanyInfo["subscription"];
+  company: CompanyInfo;
   user: UserInfo & { id?: string };
 }
 
@@ -82,7 +80,6 @@ export const unwrapAuthResponse = <T>(response: ApiResponse<T>): T => {
 
 const useCompleteAuthentication = () => {
   const dispatch = useDispatch();
-  const router = useRouter();
 
   return (response: ApiResponse<AuthenticatedPayload>) => {
     const payload = unwrapAuthResponse(response);
@@ -95,7 +92,7 @@ const useCompleteAuthentication = () => {
           id: payload.company.id,
           name: payload.company.name,
           setupStep: payload.company.setupStep,
-          subscription: payload.subscription,
+          subscription: payload.company.subscription ?? null,
         },
         user: {
           userId: payload.user.userId || payload.user.id,
@@ -107,10 +104,6 @@ const useCompleteAuthentication = () => {
         },
       }),
     );
-
-    window.setTimeout(() => {
-      router.replace("/");
-    }, 300);
   };
 };
 

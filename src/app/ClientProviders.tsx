@@ -15,6 +15,7 @@ import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { useRouter, usePathname } from "next/navigation";
 import { useAppSelector } from "@/redux/hooks";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import "@/i18n";
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -32,112 +33,91 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     isInitialized,
     loading: subLoading,
     isExpired,
+    error: subscriptionError,
+    refetch: refetchSubscription,
   } = useSubscription();
 
   const [isMounted, setIsMounted] = useState(false);
+  const isAuthPage = pathname.startsWith("/auth");
+  const isBlockedPage = pathname.startsWith("/blocked");
+  const isSetupPage = pathname.startsWith("/setup");
+  const isSubscriptionSettingPage = pathname.startsWith(
+    "/setting/subscription",
+  );
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!isMounted) return;
+  let redirectPath: string | null = null;
+  let isCurrentRouteAllowed = false;
 
-    const isAuthPage = pathname.startsWith("/auth");
-    const isBlockedPage = pathname.startsWith("/blocked");
-    const isSetupPage = pathname.startsWith("/setup");
-    // Billing & plans in settings must be reachable even when expired
-    const isSubscriptionSettingPage = pathname.startsWith(
-      "/setting/subscription",
-    );
-
-    console.log("pathname:", pathname);
-
-    // ── Step 1: Auth check ────────────────────────────────────────────────────
-    if (!accessToken) {
-      if (!isAuthPage) {
-        router.replace("/auth/login");
-      }
-      return;
-    }
-
-    // Wait for subscription context to fully initialise
-    if (!isInitialized || subLoading) return;
-
-    console.log(
-      "step 1 passed: accessToken exists and subscription context is initialized",
-    );
-
-    // ── Step 2: No subscription at all (first-time user) ─────────────────────
-    // subscription === null means they have NEVER had a subscription.
+  // Step 1: Authentication
+  if (!accessToken) {
+    redirectPath = "/auth/login";
+    isCurrentRouteAllowed = isAuthPage;
+  } else if (isInitialized && !subLoading) {
+    // Step 2: A first-time user has no subscription.
     if (!subscription) {
-      const isAllowed =
-        isAuthPage || isBlockedPage || isSubscriptionSettingPage;
-      if (!isAllowed) {
-        router.replace("/blocked/plans");
-        return;
-      }
-      // Prevent first-time users from landing on /blocked/pay
-      if (pathname === "/blocked/pay") {
-        router.replace("/blocked/plans");
-      }
+      redirectPath = "/blocked/plans";
+      isCurrentRouteAllowed =
+        pathname.startsWith("/blocked/plans") || isSubscriptionSettingPage;
+    } else if (isExpired) {
+      // Step 3: Expired and cancelled subscriptions must go to payment.
+      redirectPath = "/blocked/pay";
+      isCurrentRouteAllowed =
+        pathname.startsWith("/blocked/pay") || isSubscriptionSettingPage;
+    } else if (company && company.setupStep !== 4) {
+      // Step 4: Only subscribed users proceed through company setup.
+      redirectPath = "/setup";
+      isCurrentRouteAllowed = isSetupPage;
+    } else {
+      // Step 5: A fully ready user belongs in the application.
+      redirectPath = "/dashboard";
+      isCurrentRouteAllowed =
+        !isAuthPage &&
+        !isBlockedPage &&
+        !isSetupPage &&
+        pathname !== "/";
+    }
+  }
+
+  useEffect(() => {
+    if (!isMounted || authLoading || !redirectPath || isCurrentRouteAllowed) {
       return;
     }
-
-    console.log("step 2 passed: subscription exists");
-
-    // ── Step 3: Expired / cancelled subscription ──────────────────────────────
-    // subscription exists but isExpired === true (EXPIRED or CANCELED status).
-    if (isExpired) {
-      const isAllowed =
-        isAuthPage || pathname === "/blocked/pay" || isSubscriptionSettingPage;
-      if (!isAllowed) {
-        router.replace("/blocked/pay");
-        return;
-      }
-      // Prevent expired users from landing on /blocked/plans (that's for first-timers)
-      if (pathname === "/blocked/plans") {
-        router.replace("/blocked/pay");
-      }
-      return;
-    }
-
-    // ── Step 4: Active subscription — check company setup ────────────────────
-    if (company && company.setupStep !== 4) {
-      if (!isSetupPage) {
-        router.replace("/setup");
-      }
-      return;
-    }
-
-    // ── Step 5: Fully authenticated & set-up — land on dashboard ─────────────
-    const isAppRoot = pathname === "/";
-    if (isAuthPage || isAppRoot) {
-      router.replace("/dashboard");
-    } else if (isBlockedPage) {
-      // Active users shouldn't be on /blocked pages
-      router.replace("/dashboard");
-    }
+    router.replace(redirectPath);
   }, [
     isMounted,
-    accessToken,
-    company,
-    subscription,
-    isExpired,
-    isInitialized,
-    subLoading,
-    pathname,
+    authLoading,
+    redirectPath,
+    isCurrentRouteAllowed,
     router,
   ]);
 
-  const isAuthPage = pathname.startsWith("/auth");
+  const isRoutePending =
+    !accessToken
+      ? !isAuthPage
+      : !isInitialized || subLoading || !isCurrentRouteAllowed;
 
-  const isRedirectPending =
-    isMounted &&
-    ((!accessToken && !isAuthPage) ||
-      (accessToken && (!isInitialized || subLoading)));
+  if (!isMounted || authLoading || isRoutePending) {
+    if (
+      isMounted &&
+      accessToken &&
+      !subLoading &&
+      !isInitialized &&
+      subscriptionError
+    ) {
+      return (
+        <div className="flex min-h-screen w-full flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+          <p className="text-sm text-destructive">{subscriptionError}</p>
+          <Button onClick={() => void refetchSubscription()}>
+            Retry subscription check
+          </Button>
+        </div>
+      );
+    }
 
-  if (!isMounted || authLoading || isRedirectPending) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

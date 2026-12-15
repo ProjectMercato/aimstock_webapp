@@ -18,7 +18,21 @@ import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 
 interface BulkInventory {
-  inventories: Array<Partial<INewInventory>>;
+  inventories: Array<
+    Partial<INewInventory> & {
+      name: string;
+      boughtPrice: number;
+      sellingPrice: number;
+      unit: string;
+      initialQuantity: number;
+      inventoryCategoryId?: string;
+      warehouseInventories: Array<{
+        warehouseId: string;
+        quantity: number;
+        reorderQuantity: number;
+      }>;
+    }
+  >;
 }
 
 const onErrorNotification = (error: any) => {
@@ -170,11 +184,14 @@ export const useFetchCategoryById = (id: string, enabled: boolean) => {
 };
 
 export const useCreateCategory = () => {
-  return useMutate<INewInventoryCategory>(endpoints.CATEGORIES, "post", {
-    onError: onErrorNotification,
-    onSuccess: onSuccessNotification,
-    queryKey: queryKeys.categories.root,
-  });
+  return useMutate<
+    INewInventoryCategory,
+    IResponse<IInventoryCategory>
+  >(endpoints.CATEGORIES, "post", {
+      onError: onErrorNotification,
+      onSuccess: onSuccessNotification,
+      queryKey: queryKeys.categories.root,
+    });
 };
 
 export const useUpdateCategory = (id: string) => {

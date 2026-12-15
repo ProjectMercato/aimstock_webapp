@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 import { useFetchSubscription } from "@/api/subscription/api.subscription";
 import {
   ISubscription,
@@ -9,6 +9,7 @@ import {
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import { setSubscription } from "@/redux/slices/userAuthSlice";
+import { isAxiosError } from "axios";
 
 type SubscriptionContextValue = {
   subscription: ISubscription | null;
@@ -36,42 +37,44 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({
   const dispatch = useDispatch();
 
   const sub = company?.subscription;
+  const knownStatuses = [
+    ISubscriptionStatus.TRIALING,
+    ISubscriptionStatus.ACTIVE,
+    ISubscriptionStatus.PAST_DUE,
+    ISubscriptionStatus.EXPIRED,
+    ISubscriptionStatus.CANCELED,
+    ISubscriptionStatus.UNPAID,
+  ];
+  const hasKnownSubscription =
+    sub === null ||
+    (sub !== undefined && knownStatuses.includes(sub.status));
   const shouldFetch =
-    !!accessToken &&
-    (!sub ||
-      (sub.status !== ISubscriptionStatus.TRIALING &&
-        sub.status !== ISubscriptionStatus.ACTIVE &&
-        sub.status !== ISubscriptionStatus.EXPIRED &&
-        sub.status !== ISubscriptionStatus.CANCELED));
+    !!accessToken && !!company?.id && !hasKnownSubscription;
 
   const {
     data,
-    isLoading,
+    isFetching,
+    isSuccess,
     error: queryError,
     refetch: refetchQuery,
-  } = useFetchSubscription(shouldFetch);
+  } = useFetchSubscription(company?.id, shouldFetch);
 
   const isNotFoundError =
-    queryError &&
-    typeof queryError === "object" &&
-    "response" in queryError &&
-    (queryError as any).response?.status === 404;
+    isAxiosError(queryError) && queryError.response?.status === 404;
 
-  const [isInitialized, setIsInitialized] = useState(false);
-
-  const loading = isLoading;
-
-  useEffect(() => {
-    if (!isLoading && accessToken) {
-      setIsInitialized(true);
-    }
-  }, [isLoading, accessToken]);
+  const loading = shouldFetch && isFetching;
+  const isInitialized =
+    !accessToken ||
+    hasKnownSubscription ||
+    ((isSuccess || isNotFoundError) && !loading);
 
   useEffect(() => {
-    if (data?.data) {
-      dispatch(setSubscription(data.data));
+    if (!hasKnownSubscription && isSuccess) {
+      dispatch(setSubscription(data?.data ?? null));
+    } else if (!hasKnownSubscription && isNotFoundError) {
+      dispatch(setSubscription(null));
     }
-  }, [data, dispatch]);
+  }, [data, dispatch, hasKnownSubscription, isNotFoundError, isSuccess]);
 
   let isTrialing = false;
   let isActive = false;
@@ -79,14 +82,25 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({
   let isExpired = false;
   let daysLeft: number | undefined = undefined;
 
-  const subscription = data?.data || company?.subscription || null;
+  const subscription = hasKnownSubscription
+    ? sub ?? null
+    : isSuccess
+      ? data?.data ?? null
+      : null;
 
   if (subscription) {
     const now = new Date();
     switch (subscription.status) {
       case ISubscriptionStatus.TRIALING:
-        isTrialing = true;
-        if (subscription.trialEndsAt) {
+        if (
+          subscription.trialEndsAt &&
+          new Date(subscription.trialEndsAt) <= now
+        ) {
+          isExpired = true;
+        } else {
+          isTrialing = true;
+        }
+        if (subscription.trialEndsAt && !isExpired) {
           const trialEnd = new Date(subscription.trialEndsAt);
           daysLeft = Math.ceil(
             (trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
@@ -94,17 +108,39 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         break;
       case ISubscriptionStatus.ACTIVE:
-        isActive = true;
+        if (
+          subscription.currentPeriodEnd &&
+          new Date(subscription.currentPeriodEnd) < now
+        ) {
+          const graceEnd = new Date(subscription.currentPeriodEnd);
+          graceEnd.setDate(graceEnd.getDate() + 3);
+          if (graceEnd < now) {
+            isExpired = true;
+          } else {
+            isPastDue = true;
+            daysLeft = Math.ceil(
+              (graceEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+            );
+          }
+        } else {
+          isActive = true;
+        }
         break;
       case ISubscriptionStatus.PAST_DUE:
-        isPastDue = true;
         if (subscription.currentPeriodEnd) {
           const periodEnd = new Date(subscription.currentPeriodEnd);
           const graceEnd = new Date(periodEnd);
           graceEnd.setDate(graceEnd.getDate() + 3);
-          daysLeft = Math.ceil(
-            (graceEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-          );
+          if (graceEnd < now) {
+            isExpired = true;
+          } else {
+            isPastDue = true;
+            daysLeft = Math.ceil(
+              (graceEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+            );
+          }
+        } else {
+          isPastDue = true;
         }
         break;
       case ISubscriptionStatus.CANCELED:
@@ -126,10 +162,15 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({
     error: isNotFoundError
       ? null
       : queryError
-        ? (queryError as any).message
+        ? queryError instanceof Error
+          ? queryError.message
+          : "Unable to verify subscription."
         : null,
     refetch: async () => {
-      await refetchQuery();
+      const result = await refetchQuery();
+      if (result.isSuccess) {
+        dispatch(setSubscription(result.data?.data ?? null));
+      }
     },
   };
 

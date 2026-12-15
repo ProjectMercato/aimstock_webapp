@@ -163,7 +163,12 @@ export default function BlockedPlansPage() {
     { key: BillingInterval.YEARLY, label: t("subscription.plans.intervals.year"), badge: t("plan.tabs.save20") },
   ], [t]);
 
-  const { subscription, isInitialized, loading: subLoading } = useSubscription();
+  const {
+    subscription,
+    isInitialized,
+    loading: subLoading,
+    refetch: refetchSubscription,
+  } = useSubscription();
   const { data: plansData, isLoading } = useFetchPlans();
   const plans = plansData?.data || [];
 
@@ -193,7 +198,11 @@ export default function BlockedPlansPage() {
     if (!starterPlan) return;
     createTrial.mutate(
       { planId: starterPlan.id },
-      { onSuccess: () => router.replace("/dashboard") }
+      {
+        onSuccess: async () => {
+          await refetchSubscription();
+        },
+      },
     );
   };
 

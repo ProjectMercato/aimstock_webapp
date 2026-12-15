@@ -1,8 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useFieldArray } from "react-hook-form";
+import {
+  useForm,
+  useFieldArray,
+  type Control,
+  type UseFormReturn,
+} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Loader2,
@@ -20,8 +25,9 @@ import {
   useFetchCategories,
 } from "@/api/inventory/api.inventory";
 import {
-  inventoriesArraySchema,
-  inventoriesArrayFormValues,
+  setupInventoriesArraySchema,
+  setupInventoriesArrayFormValues,
+  InventoryCategoryFormValues,
 } from "@/components/schema/inventory.schema";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCompanyStep } from "@/redux/slices/userAuthSlice";
@@ -56,7 +62,10 @@ export default function Step2InventoryPage() {
   // Fetch warehouses for distribution of initial quantities
   const { data: warehousesResponse, isLoading: loadingWarehouses } =
     useFetchWarehouseSelector();
-  const warehouses = warehousesResponse?.data || [];
+  const warehouses = useMemo(
+    () => warehousesResponse?.data ?? [],
+    [warehousesResponse],
+  );
 
   const warehouseOptions = useMemo(
     () =>
@@ -66,11 +75,12 @@ export default function Step2InventoryPage() {
       })),
     [warehouses, t],
   );
+  const defaultWarehouseId =
+    warehouses.length === 1 ? warehouses[0].id : "";
 
   // Fetch categories for inventories grouping
   const {
     data: categoriesData,
-    isLoading: loadingCategories,
     refetch: refetchCategories,
   } = useFetchCategories();
 
@@ -89,8 +99,8 @@ export default function Step2InventoryPage() {
   const { mutateAsync: createBulkInventory, isPending } =
     useCreateBulkInventory();
 
-  const form = useForm<inventoriesArrayFormValues>({
-    resolver: zodResolver(inventoriesArraySchema),
+  const form = useForm<setupInventoriesArrayFormValues>({
+    resolver: zodResolver(setupInventoriesArraySchema),
     defaultValues: {
       inventories: [
         {
@@ -100,10 +110,13 @@ export default function Step2InventoryPage() {
           brand: "",
           boughtPrice: 0,
           sellingPrice: 0,
-          initialQuantity: 0,
           inventoryCategoryId: "",
           warehouseInventories: [
-            { warehouseId: "", quantity: 0, reorderQuantity: 0 },
+            {
+              warehouseId: defaultWarehouseId,
+              quantity: 0,
+              reorderQuantity: 0,
+            },
           ],
         },
       ],
@@ -115,6 +128,28 @@ export default function Step2InventoryPage() {
     name: "inventories",
   });
 
+  useEffect(() => {
+    if (warehouses.length !== 1) return;
+
+    const warehouseId = warehouses[0].id;
+    form.getValues("inventories").forEach((inventory, index) => {
+      const warehouseInventories = inventory.warehouseInventories;
+      if (
+        warehouseInventories.length === 1 &&
+        warehouseInventories[0].warehouseId === warehouseId
+      ) {
+        return;
+      }
+
+      form.setValue(
+        `inventories.${index}.warehouseInventories`,
+        warehouseInventories.length
+          ? [{ ...warehouseInventories[0], warehouseId }]
+          : [{ warehouseId, quantity: 0, reorderQuantity: 0 }],
+      );
+    });
+  }, [form, warehouses]);
+
   const handleAdd = () => {
     append({
       name: "",
@@ -123,17 +158,45 @@ export default function Step2InventoryPage() {
       brand: "",
       boughtPrice: 0,
       sellingPrice: 0,
-      initialQuantity: 0,
       inventoryCategoryId: "",
       warehouseInventories: [
-        { warehouseId: "", quantity: 0, reorderQuantity: 0 },
+        {
+          warehouseId: defaultWarehouseId,
+          quantity: 0,
+          reorderQuantity: 0,
+        },
       ],
     });
   };
 
-  const onSubmit = async (data: inventoriesArrayFormValues) => {
+  const onSubmit = async (data: setupInventoriesArrayFormValues) => {
     try {
-      await createBulkInventory(data as any);
+      const payload = {
+        inventories: data.inventories.map((inventory) => {
+          const warehouseInventories = inventory.warehouseInventories.map(
+            (warehouse) => ({
+              warehouseId: warehouse.warehouseId,
+              quantity: Number(warehouse.quantity),
+              reorderQuantity: Number(warehouse.reorderQuantity),
+            }),
+          );
+
+          return {
+            ...inventory,
+            sku: inventory.sku?.trim() || undefined,
+            brand: inventory.brand?.trim() || undefined,
+            inventoryCategoryId:
+              inventory.inventoryCategoryId?.trim() || undefined,
+            initialQuantity: warehouseInventories.reduce(
+              (total, warehouse) => total + warehouse.quantity,
+              0,
+            ),
+            warehouseInventories,
+          };
+        }),
+      };
+
+      await createBulkInventory(payload);
       dispatch(setCompanyStep(3));
       router.push("/setup/step3-create-partners");
     } catch (error) {
@@ -141,18 +204,17 @@ export default function Step2InventoryPage() {
     }
   };
 
-  const handleCategoryCreated = (values: any) => {
+  const handleCategoryCreated = (values: InventoryCategoryFormValues) => {
     createCategory(values, {
-      onSuccess: (data: any) => {
-        const newId = data?.data?.id ?? data?.id;
-        refetchCategories().then(() => {
-          if (newId) {
-            form.setValue(
-              `inventories.${categoryTargetIndex}.inventoryCategoryId`,
-              String(newId),
-            );
-          }
-        });
+      onSuccess: (response) => {
+        const newId = response.data.id;
+        if (newId) {
+          form.setValue(
+            `inventories.${categoryTargetIndex}.inventoryCategoryId`,
+            String(newId),
+          );
+        }
+        void refetchCategories();
         setShowAddCategory(false);
       },
     });
@@ -264,7 +326,7 @@ export default function Step2InventoryPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   <SelectField
                     name={`inventories.${index}.inventoryCategoryId`}
                     control={form.control as any}
@@ -278,58 +340,14 @@ export default function Step2InventoryPage() {
                       setShowAddCategory(true);
                     }}
                   />
-
-                  <NumericField
-                    name={`inventories.${index}.initialQuantity`}
-                    control={form.control as any}
-                    label={t("inventory.form.initialQty")}
-                    placeholder="0"
-                  />
                 </div>
 
                 {/* Warehouse Distribution Section */}
                 <div className="pt-8 border-t space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                        <Warehouse className="h-4 w-4" />
-                      </div>
-                      <h4 className="text-sm font-bold">
-                        {t("inventory.form.wareInv.title")}
-                      </h4>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="rounded-full h-8 text-xs"
-                      onClick={() => {
-                        const currentWares = form.getValues(
-                          `inventories.${index}.warehouseInventories`,
-                        );
-                        form.setValue(
-                          `inventories.${index}.warehouseInventories`,
-                          [
-                            ...currentWares,
-                            {
-                              warehouseId: "",
-                              quantity: 0,
-                              reorderQuantity: 0,
-                            },
-                          ],
-                        );
-                      }}
-                    >
-                      <Plus className="mr-1 h-3 w-3" />
-                      {t("inventory.form.wareInv.addWare")}
-                    </Button>
-                  </div>
-
                   <WarehouseDistribution
                     index={index}
                     control={form.control}
                     warehouseOptions={warehouseOptions}
-                    t={t}
                     form={form}
                   />
                 </div>
@@ -385,28 +403,42 @@ export default function Step2InventoryPage() {
   );
 }
 
+type WarehouseOption = { value: string; label: string };
+
+interface WarehouseDistributionProps {
+  index: number;
+  control: Control<setupInventoriesArrayFormValues>;
+  warehouseOptions: WarehouseOption[];
+  form: UseFormReturn<setupInventoriesArrayFormValues>;
+}
+
 function WarehouseDistribution({
   index,
   control,
   warehouseOptions,
-  t,
   form,
-}: any) {
-  const { fields, remove } = useFieldArray({
+}: WarehouseDistributionProps) {
+  const { fields, append, remove } = useFieldArray({
     control,
-    name: `inventories.${index}.warehouseInventories`,
+    name: `inventories.${index}.warehouseInventories` as const,
   });
+  const { t } = useLanguage();
 
-  const watchedWarehouses = form.watch(
-    `inventories.${index}.warehouseInventories`,
+  const watchedWarehouses =
+    form.watch(`inventories.${index}.warehouseInventories`) ?? [];
+  const initialQuantity = watchedWarehouses.reduce(
+    (total, warehouse) => total + Number(warehouse.quantity || 0),
+    0,
   );
+  const canAddWarehouse =
+    warehouseOptions.length > 1 && fields.length < warehouseOptions.length;
 
   const optionsForRow = (wIndex: number) => {
-    const selectedIds = (watchedWarehouses ?? [])
-      .map((w: any) => w?.warehouseId)
+    const selectedIds = watchedWarehouses
+      .map((warehouse) => warehouse?.warehouseId)
       .filter(Boolean);
     const currentId = watchedWarehouses?.[wIndex]?.warehouseId;
-    return warehouseOptions.filter((option: any) => {
+    return warehouseOptions.filter((option) => {
       if (option.value === currentId) return true;
       return !selectedIds.includes(option.value);
     });
@@ -414,9 +446,37 @@ function WarehouseDistribution({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+            <Warehouse className="h-4 w-4" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold">
+              {t("inventory.form.wareInv.title")}
+            </h4>
+            <p className="text-xs text-muted-foreground">
+              {t("inventory.form.initialQty")}: {initialQuantity}
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="rounded-full h-8 text-xs"
+          disabled={!canAddWarehouse}
+          onClick={() =>
+            append({ warehouseId: "", quantity: 0, reorderQuantity: 0 })
+          }
+        >
+          <Plus className="mr-1 h-3 w-3" />
+          {t("inventory.form.wareInv.addWare")}
+        </Button>
+      </div>
       {fields.map((field, wIndex) => (
         <div
-          key={wIndex}
+          key={field.id}
           className="overflow-x-auto grid grid-cols-16 gap-4 items-start"
         >
           <div className="col-span-8">
@@ -426,6 +486,7 @@ function WarehouseDistribution({
               label={t("inventory.form.wareInv.ware")}
               placeholder={t("inventory.form.wareInv.selectWare")}
               options={optionsForRow(wIndex)}
+              disabled={warehouseOptions.length === 1}
             />
           </div>
           <div className="col-span-3 whitespace-nowrap">

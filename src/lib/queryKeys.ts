@@ -160,7 +160,8 @@ export const queryKeys = {
 
   subscription: {
     root: ["subscription"] as const,
-    mine: () => [...queryKeys.subscription.root, "mine"] as const,
+    mine: (companyId: string) =>
+      [...queryKeys.subscription.root, "mine", companyId] as const,
   },
 
   user: {
