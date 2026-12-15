@@ -114,6 +114,17 @@ const userAuthSlice = createSlice({
       }
     },
 
+    updateUserEmail(
+      state,
+      action: PayloadAction<{ email: string; emailVerifiedAt: string }>,
+    ) {
+      if (state.user) {
+        state.user.email = action.payload.email;
+        state.user.emailVerifiedAt = action.payload.emailVerifiedAt;
+        saveToCookie(state);
+      }
+    },
+
     setCompany(state, action: PayloadAction<CompanyInfo>) {
       state.company = action.payload;
       saveToCookie(state);
@@ -155,6 +166,7 @@ export const {
   loginUser,
   updateUserToken,
   updateUser,
+  updateUserEmail,
   setCompanyName,
   setCompany,
   setSubscription,

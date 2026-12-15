@@ -2,7 +2,11 @@ const endpoints = {
   ADMIN: "/admin",
 
   SIGNUP: "/auth/signup",
+  SIGNUP_VERIFY: "/auth/signup/verify",
   SIGNIN: "/auth/signin",
+  PASSWORD_RECOVERY: "/auth/password-recovery",
+  PASSWORD_RECOVERY_VERIFY: "/auth/password-recovery/verify",
+  PASSWORD_RECOVERY_RESET: "/auth/password-recovery/reset",
 
   ACCOUNT: "/account",
   INACTIVATEACCOUNT: "/account/inactivate",

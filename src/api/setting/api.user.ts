@@ -1,7 +1,7 @@
 import endpoints from "@/lib/endpoints";
 import { queryKeys } from "@/lib/queryKeys";
 import { useMutate } from "@/hooks/query.hook";
-import { updateUser } from "@/redux/slices/userAuthSlice";
+import { updateUser, updateUserEmail } from "@/redux/slices/userAuthSlice";
 import { AxiosError } from "axios";
 import { useDispatch } from "react-redux";
 import { toast } from "sonner";
@@ -27,6 +27,67 @@ export interface IChangePassword {
   currentPassword: string;
   newPassword: string;
 }
+
+export interface IAddEmailRequest {
+  email: string;
+}
+
+export interface IChangeEmailRequest extends IAddEmailRequest {
+  currentPassword: string;
+}
+
+export interface IEmailVerificationRequest extends IAddEmailRequest {
+  challengeId: string;
+  code: string;
+}
+
+export interface IEmailVerificationRequestResponse {
+  message: string;
+  deliveryStatus: "queued" | "cooldown";
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+  challengeId?: string;
+}
+
+export interface IEmailVerificationResponse {
+  message: string;
+  data: {
+    email: string;
+    emailVerifiedAt: string;
+  };
+}
+
+export const useRequestEmailAddition = () =>
+  useMutate<IAddEmailRequest, IEmailVerificationRequestResponse>(
+    endpoints.EMPLOYEE + "/email",
+    "post",
+  );
+
+export const useRequestEmailChange = () =>
+  useMutate<IChangeEmailRequest, IEmailVerificationRequestResponse>(
+    endpoints.EMPLOYEE + "/email/change",
+    "post",
+  );
+
+const useVerifyEmail = (url: string) => {
+  const dispatch = useDispatch();
+
+  return useMutate<IEmailVerificationRequest, IEmailVerificationResponse>(
+    url,
+    "post",
+    {
+      onSuccess: (response) => {
+        dispatch(updateUserEmail(response.data));
+      },
+    },
+  );
+};
+
+export const useVerifyEmailAddition = () =>
+  useVerifyEmail(endpoints.EMPLOYEE + "/email/verify");
+
+export const useVerifyEmailChange = () =>
+  useVerifyEmail(endpoints.EMPLOYEE + "/email/change/verify");
 
 export const useUpdateUserProfile = () => {
   const dispatch = useDispatch();

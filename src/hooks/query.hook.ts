@@ -9,10 +9,10 @@ import { AxiosRequestConfig, AxiosResponse } from "axios";
 import AxiosInstance from "@/lib/axiosInstance";
 
 /** Options for mutation hooks */
-interface UseMutateOptions<TData> {
+interface UseMutateOptions<TResponse> {
   queryKey?: any[] | readonly any[];
   invalidateKeys?: QueryKey[];
-  onSuccess?: (data: TData) => void;
+  onSuccess?: (data: TResponse) => void;
   onError?: (error: any) => void;
   headers?: Record<string, string>;
 }
@@ -30,24 +30,25 @@ interface UseFetchOptions<TData> {
  * Universal mutate hook for POST, PUT, PATCH, DELETE requests.
  * @example const { mutate, isPending } = useMutate('/auth/login', 'post', { onSuccess, onError });
  */
-export const useMutate = <TData = any>(
-  urlOrFn: string | ((payload: TData) => string),
+export const useMutate = <TPayload = any, TResponse = TPayload>(
+  urlOrFn: string | ((payload: TPayload) => string),
   method: AxiosRequestConfig["method"],
-  options?: UseMutateOptions<TData>,
+  options?: UseMutateOptions<TResponse>,
 ) => {
   const queryClient = useQueryClient();
 
-  const mutation = useMutation({
-    mutationFn: async (payload: TData) => {
+  const mutation = useMutation<TResponse, unknown, TPayload>({
+    mutationFn: async (payload: TPayload) => {
       const url = typeof urlOrFn === "function" ? urlOrFn(payload) : urlOrFn;
-      const res: AxiosResponse = await AxiosInstance({
-        url,
-        method,
-        data: payload,
-        headers: {
-          ...(options?.headers || {}),
-        },
-      });
+      const res: AxiosResponse<TResponse> =
+        await AxiosInstance.request<TResponse>({
+          url,
+          method,
+          data: payload,
+          headers: {
+            ...(options?.headers || {}),
+          },
+        });
       return res.data;
     },
     onSuccess: (data) => {

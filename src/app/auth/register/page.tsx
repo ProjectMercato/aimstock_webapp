@@ -1,145 +1,146 @@
 "use client";
 
-import React from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 
-import { useSignUp } from "@/api/auth/api.auth";
-import { Button } from "@/components/ui/button";
-import { Form } from "@/components/ui/form";
-import TextField from "@/components/forms/fields/TextField";
-import CheckboxField from "@/components/forms/fields/CheckboxField";
-import { SignUpInput, signUpSchema } from "@/components/schema/auth.schema";
+import {
+  ApiResponse,
+  SignUpVerificationResponse,
+  unwrapAuthResponse,
+  useRequestSignUpVerification,
+  useVerifySignUp,
+} from "@/api/auth/api.auth";
+import SignUpForm from "@/components/forms/auth/SignUpForm";
+import SignUpVerificationForm from "@/components/forms/auth/SignUpVerificationForm";
+import { SignUpPayload } from "@/components/schema/auth.schema";
 import { useLanguage } from "@/hooks/language.hook";
+
+type RegistrationStep = "details" | "verification";
 
 export default function RegisterPage() {
   const { t } = useLanguage();
-  const { mutate: signUp, isPending } = useSignUp();
+  const [step, setStep] = useState<RegistrationStep>("details");
+  const [signupDetails, setSignupDetails] = useState<SignUpPayload | null>(null);
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [codeFormKey, setCodeFormKey] = useState(0);
+  const requestVerification = useRequestSignUpVerification();
+  const verifySignUp = useVerifySignUp();
 
-  const form = useForm<SignUpInput>({
-    resolver: zodResolver(signUpSchema),
-    defaultValues: {
-      name: "",
-      companyName: "",
-      phoneNumber: "",
-      password: "",
-      confirmPassword: "",
-      acceptedTerms: false,
-    },
-  });
+  useEffect(() => {
+    if (resendSeconds <= 0) {
+      return;
+    }
 
-  const onSubmit = (data: SignUpInput) => {
-    signUp(data);
+    const timer = window.setTimeout(
+      () => setResendSeconds((seconds) => Math.max(0, seconds - 1)),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  const handleCodeRequestSuccess = (
+    response: ApiResponse<SignUpVerificationResponse>,
+    keepExistingChallenge = false,
+  ) => {
+    const payload = unwrapAuthResponse(response);
+    setChallengeId((current) =>
+      payload.challengeId ?? (keepExistingChallenge ? current : null),
+    );
+    setResendSeconds(Math.max(0, payload.resendAfterSeconds));
+    setCodeFormKey((key) => key + 1);
+    verifySignUp.reset();
+    setStep("verification");
   };
 
-  const termsLabel = (
-    <p>
-      {t("auth.register.agreeTo")}{" "}
-      <Link
-        href="https://aimstock.aimtechgroups.com/terms"
-        className="font-medium text-primary hover:underline whitespace-nowrap"
-      >
-        {t("auth.register.terms")}
-      </Link>{" "}
-      {t("auth.register.and")}{" "}
-      <Link
-        href="https://aimstock.aimtechgroups.com/privacy"
-        className="font-medium text-primary hover:underline whitespace-nowrap"
-      >
-        {t("auth.register.privacy")}
-      </Link>{" "}
-      {t("auth.register.agreeSuffix")}
-    </p>
-  );
+  const handleSubmitDetails = (values: SignUpPayload) => {
+    requestVerification.mutate(values, {
+      onSuccess: (response) => {
+        setSignupDetails(values);
+        handleCodeRequestSuccess(response);
+      },
+    });
+  };
+
+  const handleResend = () => {
+    if (!signupDetails || resendSeconds > 0) {
+      return;
+    }
+
+    requestVerification.mutate(signupDetails, {
+      onSuccess: (response) => handleCodeRequestSuccess(response, true),
+    });
+  };
+
+  const handleVerify = (code: string) => {
+    if (!signupDetails || !challengeId) {
+      return;
+    }
+
+    verifySignUp.mutate({
+      ...signupDetails,
+      challengeId,
+      code,
+    });
+  };
+
+  const handleCancelVerification = () => {
+    setStep("details");
+    setSignupDetails(null);
+    setChallengeId(null);
+    setResendSeconds(0);
+    requestVerification.reset();
+    verifySignUp.reset();
+  };
 
   return (
-    <div className="flex flex-col space-y-6 p-4 pb-12">
-      <div className="flex flex-col space-y-2 text-center lg:text-left mt-4 lg:mt-0">
+    <div className="flex flex-col space-y-6 p-4 pb-8">
+      <div className="mt-4 flex flex-col space-y-2 text-center lg:mt-0 lg:text-left">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          {t("auth.register.createAccount")}
+          {step === "details"
+            ? t("auth.register.createAccount")
+            : t("auth.register.verifyEmailTitle")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {t("auth.register.registerPrompt")}
+          {step === "details"
+            ? t("auth.register.registerPrompt")
+            : t("auth.register.verifyEmailPrompt")}
         </p>
       </div>
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <TextField
-            control={form.control as any}
-            name="name"
-            label={t("auth.form.fullName")}
-            placeholder={t("auth.form.fullNamePlaceholder")}
-            disabled={isPending}
-          />
+      {step === "details" ? (
+        <SignUpForm
+          isPending={requestVerification.isPending}
+          error={requestVerification.error}
+          onSubmit={handleSubmitDetails}
+        />
+      ) : (
+        <div className="space-y-5 rounded-xl border bg-card p-4 shadow-sm sm:p-6">
+          {signupDetails && (
+            <SignUpVerificationForm
+              key={codeFormKey}
+              email={signupDetails.email}
+              challengeId={challengeId}
+              resendSeconds={resendSeconds}
+              isVerifying={verifySignUp.isPending}
+              isResending={requestVerification.isPending}
+              verificationError={verifySignUp.error}
+              requestError={requestVerification.error}
+              onSubmit={handleVerify}
+              onResend={handleResend}
+              onCancel={handleCancelVerification}
+            />
+          )}
+        </div>
+      )}
 
-          <TextField
-            control={form.control as any}
-            name="companyName"
-            label={t("auth.form.companyName")}
-            placeholder={t("auth.form.companyNamePlaceholder")}
-            disabled={isPending}
-          />
-
-          <TextField
-            control={form.control as any}
-            name="phoneNumber"
-            label={t("auth.form.phoneNumber")}
-            placeholder={t("auth.form.phonePlaceholder")}
-            type="tel"
-            disabled={isPending}
-          />
-
-          <TextField
-            control={form.control as any}
-            name="password"
-            label={t("auth.form.password")}
-            placeholder={t("auth.form.passwordPlaceholder")}
-            secureTextEntry={true}
-            disabled={isPending}
-          />
-
-          <TextField
-            control={form.control as any}
-            name="confirmPassword"
-            label={t("auth.form.confirmPassword")}
-            placeholder={t("auth.form.confirmPasswordPlaceholder")}
-            secureTextEntry={true}
-            disabled={isPending}
-          />
-
-          <CheckboxField
-            control={form.control as any}
-            name="acceptedTerms"
-            labelContent={termsLabel}
-            disabled={isPending}
-          />
-
-          <Button
-            type="submit"
-            className="w-full h-11 text-base font-medium mt-2"
-            disabled={isPending}
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                {t("auth.register.signingUp")}
-              </>
-            ) : (
-              t("auth.register.signUp")
-            )}
-          </Button>
-        </form>
-      </Form>
-      <div className="text-center text-sm pb-8">
+      <div className="pb-4 text-center text-sm">
         <span className="text-muted-foreground">
           {t("auth.register.alreadyHaveAccount")}{" "}
         </span>
         <Link
           href="/auth/login"
-          className="font-semibold text-primary hover:text-primary/80 hover:underline transition-colors"
+          className="font-semibold text-primary transition-colors hover:text-primary/80 hover:underline"
         >
           {t("auth.register.signIn")}
         </Link>

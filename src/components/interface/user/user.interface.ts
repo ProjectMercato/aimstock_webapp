@@ -14,6 +14,8 @@ export interface UserInfo {
   userId?: string;
   name: string;
   phoneNumber: string;
+  email?: string | null;
+  emailVerifiedAt?: string | null;
   role: IRole;
 }
 

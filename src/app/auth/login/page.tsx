@@ -43,7 +43,7 @@ export default function LoginPage() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <TextField
-            control={form.control as any}
+            control={form.control}
             name="phoneNumber"
             label={t("auth.form.phoneNumber")}
             placeholder={t("auth.form.phonePlaceholder")}
@@ -52,13 +52,22 @@ export default function LoginPage() {
           />
 
           <TextField
-            control={form.control as any}
+            control={form.control}
             name="password"
             label={t("auth.form.password")}
             placeholder={t("auth.form.loginPasswordPlaceholder")}
             secureTextEntry={true}
             disabled={isPending}
           />
+
+          <div className="-mt-3 text-right">
+            <Link
+              href="/auth/password-recovery"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              {t("auth.login.forgotPassword")}
+            </Link>
+          </div>
 
           <Button
             type="submit"

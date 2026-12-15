@@ -52,6 +52,7 @@ export default function SetupLayout({
     if (!isReady) return;
 
     if (!accessToken) {
+      console.log("No access token found. Redirecting to login page.");
       router.replace("/auth/login");
       return;
     }

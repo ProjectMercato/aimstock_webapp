@@ -51,6 +51,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       "/setting/subscription",
     );
 
+    console.log("pathname:", pathname);
+
     // ── Step 1: Auth check ────────────────────────────────────────────────────
     if (!accessToken) {
       if (!isAuthPage) {
@@ -61,6 +63,10 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
     // Wait for subscription context to fully initialise
     if (!isInitialized || subLoading) return;
+
+    console.log(
+      "step 1 passed: accessToken exists and subscription context is initialized",
+    );
 
     // ── Step 2: No subscription at all (first-time user) ─────────────────────
     // subscription === null means they have NEVER had a subscription.
@@ -77,6 +83,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       }
       return;
     }
+
+    console.log("step 2 passed: subscription exists");
 
     // ── Step 3: Expired / cancelled subscription ──────────────────────────────
     // subscription exists but isExpired === true (EXPIRED or CANCELED status).

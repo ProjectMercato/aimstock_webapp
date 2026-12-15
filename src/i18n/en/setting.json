@@ -31,7 +31,35 @@
     "phoneNum": "Phone Number",
     "cantChangePhoneNum": "Phone number is managed by your organization admin.",
     "ownerOnlyPhone": "Only owners can change phone number.",
-    "save": "Save Profile"
+    "save": "Save Profile",
+    "email": {
+      "title": "Email address",
+      "description": "Manage the verified email address used for account recovery.",
+      "verified": "Verified",
+      "pending": "Verification pending",
+      "notVerified": "{{email}} is not verified. Verify an email address to use it for account recovery.",
+      "change": "Change email",
+      "changeDescription": "Change {{email}} to a new address. Enter your current password; your existing email stays active until the new address is verified.",
+      "address": "Email address",
+      "currentPassword": "Current password",
+      "sendCode": "Send verification code",
+      "requestCode": "Request code",
+      "codeSent": "Enter the six-digit code sent to this address.",
+      "challengeUnavailable": "A code request is temporarily unavailable. You can try again when the cooldown ends.",
+      "verificationCode": "Verification code",
+      "verify": "Verify email",
+      "resend": "Resend code",
+      "resendAvailableIn": "You can request another code in {{seconds}} seconds.",
+      "cancel": "Cancel",
+      "requestFailed": "Could not request an email verification code.",
+      "verifyFailed": "Could not verify this email address.",
+      "validation": {
+        "emailRequired": "Email address is required.",
+        "emailInvalid": "Enter a valid email address.",
+        "passwordRequired": "Current password is required.",
+        "codeInvalid": "Enter the six-digit verification code."
+      }
+    }
   },
   "pin": {
     "enterNew": "Enter New PIN",

@@ -1,29 +1,34 @@
 "use client";
 
 import React from "react";
-import { Control, Controller } from "react-hook-form";
+import {
+  Control,
+  Controller,
+  FieldPath,
+  FieldValues,
+} from "react-hook-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
-interface CheckboxFieldProps {
-  name: string;
+interface CheckboxFieldProps<TFieldValues extends FieldValues> {
+  name: FieldPath<TFieldValues>;
   label?: string;
   /** Rich label content (ReactNode) — renders as an inline paragraph alongside the checkbox. When provided, the border/padded box wrapper is omitted. */
   labelContent?: React.ReactNode;
-  control: Control<any>;
+  control: Control<TFieldValues>;
   disabled?: boolean;
   description?: string;
 }
 
-const CheckboxField = ({
+const CheckboxField = <TFieldValues extends FieldValues,>({
   name,
   label,
   labelContent,
   control,
   disabled = false,
   description,
-}: CheckboxFieldProps) => {
+}: CheckboxFieldProps<TFieldValues>) => {
   return (
     <Controller
       name={name}

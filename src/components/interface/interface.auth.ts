@@ -5,8 +5,8 @@ export interface ILogin {
 
 export interface IRegistration {
   name: string;
+  email: string;
   phoneNumber: string;
   companyName: string;
   password: string;
-  confirmPassword: string;
 }

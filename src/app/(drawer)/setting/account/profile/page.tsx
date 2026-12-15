@@ -19,6 +19,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useUpdateUserProfile } from "@/api/setting/api.user";
 import { useLanguage } from "@/hooks/language.hook";
+import EmailVerificationForm from "@/components/forms/employee/EmailVerificationForm";
 
 const profileSchema = z.object({
   name: z.string().min(2, "Name is required"),
@@ -109,6 +110,8 @@ export default function ProfilePage() {
           </Button>
         </CardContent>
       </Card>
+
+      <EmailVerificationForm user={user} />
     </div>
   );
 }

@@ -31,7 +31,35 @@
     "phoneNum": "ስልክ ቁጥር",
     "cantChangePhoneNum": "ስልክ ቁጥር በድርጅትዎ አስተዳዳሪ ይተዳደራል።",
     "ownerOnlyPhone": "ስልክ ቁጥር መቀየር የሚችሉት ባለቤቶች ብቻ ናቸው።",
-    "save": "መገለጫ አስቀምጥ"
+    "save": "መገለጫ አስቀምጥ",
+    "email": {
+      "title": "የኢሜይል አድራሻ",
+      "description": "ለመለያ መመለሻ የሚጠቀሙትን የተረጋገጠ ኢሜይል ያስተዳድሩ።",
+      "verified": "ተረጋግጧል",
+      "pending": "ማረጋገጫ በመጠባበቅ ላይ",
+      "notVerified": "{{email}} አልተረጋገጠም። ለመለያ መመለሻ ኢሜይል ያረጋግጡ።",
+      "change": "ኢሜይል ቀይር",
+      "changeDescription": "{{email}} ወደ አዲስ አድራሻ ለመቀየር አዲሱን ኢሜይል እና የአሁኑን የይለፍ ቃል ያስገቡ። አዲሱ አድራሻ እስኪረጋገጥ ድረስ ያለው ኢሜይል ንቁ ይሆናል።",
+      "address": "የኢሜይል አድራሻ",
+      "currentPassword": "የአሁኑ የይለፍ ቃል",
+      "sendCode": "የማረጋገጫ ኮድ ላክ",
+      "requestCode": "ኮድ ጠይቅ",
+      "codeSent": "ወደዚህ አድራሻ የተላከውን ስድስት አሃዝ ኮድ ያስገቡ።",
+      "challengeUnavailable": "የኮድ ጥያቄው ለጊዜው አይገኝም። የመጠበቂያ ጊዜው ሲያበቃ እንደገና ይሞክሩ።",
+      "verificationCode": "የማረጋገጫ ኮድ",
+      "verify": "ኢሜይል አረጋግጥ",
+      "resend": "ኮዱን እንደገና ላክ",
+      "resendAvailableIn": "ሌላ ኮድ በ{{seconds}} ሰከንድ ውስጥ መጠየቅ ይችላሉ።",
+      "cancel": "ሰርዝ",
+      "requestFailed": "የኢሜይል ማረጋገጫ ኮድ መጠየቅ አልተቻለም።",
+      "verifyFailed": "ይህን ኢሜይል ማረጋገጥ አልተቻለም።",
+      "validation": {
+        "emailRequired": "የኢሜይል አድራሻ ያስፈልጋል።",
+        "emailInvalid": "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።",
+        "passwordRequired": "የአሁኑ የይለፍ ቃል ያስፈልጋል።",
+        "codeInvalid": "ስድስት አሃዝ ያለውን የማረጋገጫ ኮድ ያስገቡ።"
+      }
+    }
   },
   "pin": {
     "enterNew": "አዲስ PIN ያስገቡ",

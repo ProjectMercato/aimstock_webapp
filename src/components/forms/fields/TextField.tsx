@@ -1,23 +1,23 @@
 "use client";
 
 import React, { useState } from "react";
-import { Control, Controller } from "react-hook-form";
+import { Control, Controller, FieldPath, FieldValues } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-interface Props {
-  name: string;
+interface Props<TFieldValues extends FieldValues> {
+  name: FieldPath<TFieldValues>;
   label?: string;
-  control: Control<any>;
+  control: Control<TFieldValues>;
   placeholder?: string;
   disabled?: boolean;
   type?: React.HTMLInputTypeAttribute;
   secureTextEntry?: boolean;
 }
 
-const TextField = ({
+const TextField = <TFieldValues extends FieldValues>({
   name,
   label,
   control,
@@ -25,7 +25,7 @@ const TextField = ({
   disabled = false,
   type = "text",
   secureTextEntry = false,
-}: Props) => {
+}: Props<TFieldValues>) => {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   const toggleVisibility = () => setIsPasswordVisible((prev) => !prev);
